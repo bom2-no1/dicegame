@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>페루도 스마트 디지털 비딩보드</title>
+    <style>
+        :root {
+            --bg-color: #f5f6fa;
+            --board-border: #4a4a4a;
+            --track-yellow: #fbc531;
+            --paco-orange: #e67e22;
+            --paco-border: #d35400;
+            --text-main: #2f3640;
+            --panel-bg: #ffffff;
+        }
+        body {
+            font-family: 'Pretendard', 'Malgun Gothic', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        h1 {
+            font-size: 2.2rem;
+            margin: 0 0 15px 0;
+            font-weight: 800;
+            color: #1e272e;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.05);
+        }
+        .main-container {
+            width: 98vw;
+            max-width: 1400px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+        /* 10x7 Grid Layout */
+        .board-grid {
+            display: grid;
+            grid-template-rows: repeat(7, 1fr);
+            grid-template-columns: repeat(10, 1fr);
+            gap: 2px;
+            background-color: var(--board-border);
+            padding: 4px;
+            border-radius: 12px;
+            width: 100%;
+            aspect-ratio: 10 / 7;
+            box-shadow: 0 12px 36px rgba(0,0,0,0.15);
+            position: relative;
+            box-sizing: border-box;
+        }
+        /* Cell Styling based on directions */
+        .cell-container {
+            display: flex;
+            background-color: white;
+            box-sizing: border-box;
+            cursor: pointer;
+            transition: background-color 0.15s;
+            position: relative;
+            overflow: hidden;
+        }
+        .cell-container:hover {
+            background-color: #f8f9fa;
+        }
+        .dir-top { flex-direction: column; }
+        .dir-top .num-box { height: 38%; width: 100%; border-bottom: 1.5px solid #dcdde1; }
+        .dir-top .track-box { height: 62%; width: 100%; }
+        .dir-right { flex-direction: row-reverse; }
+        .dir-right .num-box { width: 38%; height: 100%; border-left: 1.5px solid #dcdde1; }
+        .dir-right .track-box { width: 62%; height: 100%; }
+        .dir-bottom { flex-direction: column-reverse; }
+        .dir-bottom .num-box { height: 38%; width: 100%; border-top: 1.5px solid #dcdde1; }
+        .dir-bottom .track-box { height: 62%; width: 100%; }
+        .dir-left { flex-direction: row; }
+        .dir-left .num-box { width: 38%; height: 100%; border-right: 1.5px solid #dcdde1; }
+        .dir-left .track-box { width: 62%; height: 100%; }
+        .num-box {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 1.6vw;
+            color: #2f3640;
+            background-color: #ffffff;
+        }
+        .paco-num {
+            border: 2px solid var(--paco-border);
+            color: var(--paco-orange);
+            border-radius: 6px;
+            padding: 1px 6px;
+            font-size: 1.4vw;
+            font-weight: 900;
+            background-color: rgba(230, 126, 34, 0.05);
+        }
+        .track-box {
+            background-color: var(--track-yellow);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3vw;
+            font-weight: 800;
+            color: #2f3640;
+            position: relative;
+        }
+        .track-box .skull-icon {
+            font-size: 2vw;
+            filter: drop-shadow(1px 1px 1px rgba(0,0,0,0.2));
+        }
+        .start-text {
+            font-size: 1.1vw;
+            font-weight: 900;
+            color: #c0392b;
+        }
+        /* Center Panel Dashboard */
+        .center-panel {
+            grid-row: 2 / 7;
+            grid-column: 2 / 10;
+            background-color: var(--panel-bg);
+            display: grid;
+            grid-template-columns: 1.2fr 1fr;
+            padding: 25px;
+            box-sizing: border-box;
+            gap: 20px;
+            border-radius: 4px;
+        }
+        .dashboard-left {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            border-right: 2px dashed #dcdde1;
+            padding-right: 20px;
+        }
+        .dashboard-right {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding-left: 5px;
+        }
+        .bid-status-title {
+            font-size: 1.4rem;
+            font-weight: 800;
+            color: #718093;
+            margin-bottom: 10px;
+        }
+        .bid-display-row {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            margin: 15px 0;
+        }
+        .bid-count-box {
+            font-size: 4.5rem;
+            font-weight: 900;
+            color: #1e272e;
+        }
+        .bid-multiply {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: #a4b0be;
+        }
+        /* Red Dice Token Component */
+        .dice-token {
+            width: 75%;
+            height: 75%;
+            aspect-ratio: 1 / 1;
+            position: absolute;
+            z-index: 10;
+            filter: drop-shadow(0 6px 10px rgba(0,0,0,0.3));
+            animation: tokenPlace 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            pointer-events: none;
+        }
+        @keyframes tokenPlace {
+            0% { transform: scale(0.3) translateY(-20px); opacity: 0; }
+            100% { transform: scale(1) translateY(0); opacity: 1; }
+        }
+        /* Center Big Dice Presenter */
+        .big-dice-holder {
+            width: 90px;
+            height: 90px;
+        }
+        /* Control Panel Buttons */
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .control-label {
+            font-size: 1rem;
+            font-weight: 700;
+            color: #718093;
+        }
+        .dice-btn-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+        }
+        .dice-select-btn {
+            padding: 10px 0;
+            font-size: 1.2rem;
+            font-weight: 800;
+            border: 2px solid #dcdde1;
+            background-color: #f5f6fa;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.15s;
+            color: #2f3640;
+        }
+        .dice-select-btn:hover:not(:disabled) {
+            border-color: #a4b0be;
+            background-color: #edf2f7;
+        }
+        .dice-select-btn.active {
+            background-color: #e74c3c;
+            color: white;
+            border-color: #c0392b;
+            box-shadow: 0 4px 12px rgba(231, 76, 60, 0.3);
+        }
+        .dice-select-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+        /* Action Buttons */
+        .action-row {
+            display: flex;
+            gap: 12px;
+        }
+        .btn {
+            flex: 1;
+            padding: 14px;
+            font-size: 1.2rem;
+            font-weight: 800;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.15s;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+        .btn:active {
+            transform: scale(0.97);
+        }
+        .btn-confirm {
+            background-color: #2ed573;
+            color: white;
+        }
+        .btn-confirm:hover { background-color: #26af5f; }
+        .btn-dudo {
+            background-color: #ff4757;
+            color: white;
+        }
+        .btn-dudo:hover { background-color: #e84118; }
+        .btn-reset {
+            background-color: #747d8c;
+            color: white;
+            font-size: 0.95rem;
+            padding: 8px 12px;
+        }
+        .btn-reset:hover { background-color: #57606f; }
+        /* History and Info Panel (Right side) */
+        .history-box {
+            flex-grow: 1;
+            border: 1px solid #dcdde1;
+            border-radius: 8px;
+            background-color: #f9f9f9;
+            padding: 12px;
+            overflow-y: auto;
+            max-height: 160px;
+        }
+        .history-title {
+            font-size: 0.95rem;
+            font-weight: 800;
+            color: #718093;
+            margin-bottom: 6px;
+            border-bottom: 1px solid #edf2f7;
+            padding-bottom: 4px;
+        }
+        .history-item {
+            font-size: 1rem;
+            font-weight: 700;
+            padding: 4px 0;
+            border-bottom: 1px dashed #edf2f7;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .history-item:last-child { border-bottom: none; }
+        .rule-guide-box {
+            background-color: #f1f2f6;
+            border-radius: 8px;
+            padding: 12px;
+            font-size: 0.95rem;
+            font-weight: 700;
+            line-height: 1.5;
+            color: #57606f;
+        }
+        .rule-line {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 4px;
+        }
+        .rule-line:last-child { margin-bottom: 0; }
+        /* Dudo Screen Overlay */
+        .overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background-color: rgba(0,0,0,0.85);
+            z-index: 100;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            color: white;
+            animation: fadeIn 0.3s ease;
+        }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .overlay-title {
+            font-size: 5rem;
+            font-weight: 900;
+            color: #ff4757;
+            margin-bottom: 20px;
+            letter-spacing: 2px;
+            text-shadow: 0 0 20px rgba(255, 71, 87, 0.5);
+        }
+        .overlay-content {
+            font-size: 2.2rem;
+            font-weight: 700;
+            text-align: center;
+            line-height: 1.6;
+            margin-bottom: 40px;
+        }
+        .btn-close-overlay {
+            padding: 15px 40px;
+            font-size: 1.5rem;
+            font-weight: 800;
+            background-color: white;
+            color: black;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div class="main-container">
+        <h1>🎲 페루도 인터랙티브 디지털 보드</h1>
+        
+        <div class="board-grid" id="boardGrid">
+            
+            <!-- Central Management Panel -->
+            <div class="center-panel">
+                <!-- Left Side: Bid Presentation and Controls -->
+                <div class="dashboard-left">
+                    <div>
+                        <div class="bid-status-title">현재 최고 선언(비딩)</div>
+                        <div class="bid-display-row">
+                            <div class="bid-count-box" id="centerBidCount">1</div>
+                            <div class="bid-multiply">X</div>
+                            <div class="big-dice-holder" id="centerDiceHolder">
+                                <!-- Big Dice SVG injected here -->
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Face selection control -->
+                    <div class="control-group">
+                        <div class="control-label" id="faceControlTitle">주사위 눈금 변경 (일반 칸 전용)</div>
+                        <div class="dice-btn-grid">
+                            <button class="dice-select-btn" id="btnFace2" onclick="setDiceFace(2)">2</button>
+                            <button class="dice-select-btn" id="btnFace3" onclick="setDiceFace(3)">3</button>
+                            <button class="dice-select-btn" id="btnFace4" onclick="setDiceFace(4)">4</button>
+                            <button class="dice-select-btn" id="btnFace5" onclick="setDiceFace(5)">5</button>
+                            <button class="dice-select-btn" id="btnFace6" onclick="setDiceFace(6)">6</button>
+                        </div>
+                    </div>
+                    <!-- Main Actions -->
+                    <div class="action-row">
+                        <button class="btn btn-confirm" onclick="logCurrentBid()">비딩 확정</button>
+                        <button class="btn btn-dudo" onclick="triggerDudo()">🚨 페루도!</button>
+                    </div>
+                </div>
+                <!-- Right Side: History and Board Rules Guide -->
+                <div class="dashboard-right">
+                    <div class="history-box">
+                        <div class="history-title">이번 라운드 선언 기록</div>
+                        <div id="historyLogContainer">
+                            <div style="color: #a4b0be; font-size: 0.9rem; font-style: italic; text-align: center; margin-top: 20px;">기록이 없습니다.</div>
+                        </div>
+                    </div>
+                    <div class="rule-guide-box">
+                        <div class="rule-line">
+                            <span>💀</span>
+                            <span>: 1(파코)의 예측 개수 칸</span>
+                        </div>
+                        <div class="rule-line" style="color: var(--paco-border); margin-top: 5px;">
+                            <span>💡 1은 와일드카드(조커)입니다.</span>
+                        </div>
+                        <div style="font-size: 0.85rem; color:#747d8c; font-weight:normal; margin-top: 8px; line-height: 1.4;">
+                            * 칸을 터치하면 주사위 말이 즉시 이동합니다.<br>
+                            * 파코(💀) 칸에서는 주사위가 1로 고정됩니다.
+                        </div>
+                    </div>
+                    <div style="display: flex; justify-content: flex-end;">
+                        <button class="btn-reset" onclick="resetRound()">🔄 라운드 초기화</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- Dudo Call Screen Overlay -->
+    <div class="overlay" id="dudoOverlay">
+        <div class="overlay-title">🚨 페루도!!! (의심)</div>
+        <div class="overlay-content" id="dudoOverlayContent">
+            마지막 선언이 과장되었다고 의심했습니다!<br>
+            모두 컵을 열고 결과를 확인하세요!
+        </div>
+        <button class="btn-close-overlay" onclick="closeOverlay()">보드로 돌아가기</button>
+    </div>
+    <script>
+        // Cell data load
+        const cellsData = [{"id": 1, "type": "normal", "num": 1, "text": "\u2192 Start", "row": 1, "col": 1, "dir": "top"}, {"id": 2, "type": "paco", "num": 1, "text": "\ud83d\udc80", "row": 1, "col": 2, "dir": "top"}, {"id": 3, "type": "normal", "num": 2, "text": "", "row": 1, "col": 3, "dir": "top"}, {"id": 4, "type": "normal", "num": 3, "text": "", "row": 1, "col": 4, "dir": "top"}, {"id": 5, "type": "paco", "num": 2, "text": "\ud83d\udc80", "row": 1, "col": 5, "dir": "top"}, {"id": 6, "type": "normal", "num": 4, "text": "", "row": 1, "col": 6, "dir": "top"}, {"id": 7, "type": "normal", "num": 5, "text": "", "row": 1, "col": 7, "dir": "top"}, {"id": 8, "type": "paco", "num": 3, "text": "\ud83d\udc80", "row": 1, "col": 8, "dir": "top"}, {"id": 9, "type": "normal", "num": 6, "text": "", "row": 1, "col": 9, "dir": "top"}, {"id": 10, "type": "normal", "num": 7, "text": "", "row": 1, "col": 10, "dir": "top"}, {"id": 11, "type": "paco", "num": 4, "text": "\ud83d\udc80", "row": 2, "col": 10, "dir": "right"}, {"id": 12, "type": "normal", "num": 8, "text": "", "row": 3, "col": 10, "dir": "right"}, {"id": 13, "type": "normal", "num": 9, "text": "", "row": 4, "col": 10, "dir": "right"}, {"id": 14, "type": "paco", "num": 5, "text": "\ud83d\udc80", "row": 5, "col": 10, "dir": "right"}, {"id": 15, "type": "normal", "num": 10, "text": "", "row": 6, "col": 10, "dir": "right"}, {"id": 16, "type": "normal", "num": 11, "text": "", "row": 7, "col": 10, "dir": "right"}, {"id": 17, "type": "normal", "num": 12, "text": "", "row": 7, "col": 9, "dir": "bottom"}, {"id": 18, "type": "paco", "num": 6, "text": "\ud83d\udc80", "row": 7, "col": 8, "dir": "bottom"}, {"id": 19, "type": "normal", "num": 13, "text": "", "row": 7, "col": 7, "dir": "bottom"}, {"id": 20, "type": "normal", "num": 14, "text": "", "row": 7, "col": 6, "dir": "bottom"}, {"id": 21, "type": "paco", "num": 7, "text": "\ud83d\udc80", "row": 7, "col": 5, "dir": "bottom"}, {"id": 22, "type": "normal", "num": 15, "text": "", "row": 7, "col": 4, "dir": "bottom"}, {"id": 23, "type": "paco", "num": 8, "text": "\ud83d\udc80", "row": 7, "col": 3, "dir": "bottom"}, {"id": 24, "type": "normal", "num": 16, "text": "", "row": 7, "col": 2, "dir": "bottom"}, {"id": 25, "type": "normal", "num": 17, "text": "", "row": 7, "col": 1, "dir": "bottom"}, {"id": 26, "type": "paco", "num": 9, "text": "\ud83d\udc80", "row": 6, "col": 1, "dir": "left"}, {"id": 27, "type": "normal", "num": 18, "text": "", "row": 5, "col": 1, "dir": "left"}, {"id": 28, "type": "normal", "num": 19, "text": "", "row": 4, "col": 1, "dir": "left"}, {"id": 29, "type": "paco", "num": 10, "text": "\ud83d\udc80", "row": 3, "col": 1, "dir": "left"}, {"id": 30, "type": "normal", "num": 20, "text": "", "row": 2, "col": 1, "dir": "left"}];
+        let currentCellId = 1; // Start at cell 1
+        let currentFace = 2;   // Start face 2 (since it's a normal cell)
+        let bidHistory = [];
+        // SVG generator for dice token and center display
+        function generateDiceSVG(face, isCenter = false) {
+            const size = 60;
+            const radius = face === 1 ? 7 : 5.5;
+            const color = "white";
+            
+            const dots = {
+                1: [[30, 30]],
+                2: [[17, 17], [43, 43]],
+                3: [[17, 17], [30, 30], [43, 43]],
+                4: [[17, 17], [43, 17], [17, 43], [43, 43]],
+                5: [[17, 17], [43, 17], [30, 30], [17, 43], [43, 43]],
+                6: [[17, 17], [43, 17], [17, 30], [43, 30], [17, 43], [43, 43]]
+            };
+            let svg = `<svg width="100%" height="100%" viewBox="0 0 ${size} ${size}" style="display:block;">`;
+            svg += `<rect width="54" height="54" x="3" y="3" rx="10" fill="#e74c3c" stroke="#c0392b" stroke-width="2.5"/>`;
+            
+            // Draw dots
+            if (dots[face]) {
+                dots[face].forEach(pt => {
+                    svg += `<circle cx="${pt[0]}" cy="${ pt[1] }" r="${radius}" fill="${color}" />`;
+                });
+            }
+            
+            svg += `</svg>`;
+            return svg;
+        }
+        // Initialize and render the grid board
+        function renderBoard() {
+            const grid = document.getElementById('boardGrid');
+            
+            cellsData.forEach(cell => {
+                const container = document.createElement('div');
+                container.className = `cell-container dir-${cell.dir}`;
+                container.style.gridRow = cell.row;
+                container.style.gridColumn = cell.col;
+                container.setAttribute('onclick', `handleCellClick(${cell.id})`);
+                
+                // Number label area
+                const numBox = document.createElement('div');
+                numBox.className = 'num-box';
+                if (cell.type === 'paco') {
+                    numBox.innerHTML = `<span class="paco-num">${cell.num}</span>`;
+                } else {
+                    numBox.innerText = cell.num;
+                }
+                
+                // Track area
+                const trackBox = document.createElement('div');
+                trackBox.className = `track-box ${cell.type === 'paco' ? 'paco-track' : ''}`;
+                trackBox.id = `track-${cell.id}`;
+                
+                if (cell.text === '💀') {
+                    trackBox.innerHTML = '<span class="skull-icon">💀</span>';
+                } else if (cell.text) {
+                    trackBox.innerHTML = `<span class="start-text">${cell.text}</span>`;
+                }
+                
+                container.appendChild(numBox);
+                container.appendChild(trackBox);
+                grid.appendChild(container);
+            });
+            
+            updateTokenPosition();
+        }
+        // Handle cell click to move token
+        function handleCellClick(cellId) {
+            const clickedCell = cellsData.find(c => c.id === cellId);
+            currentCellId = cellId;
+            if (clickedCell.type === 'paco') {
+                currentFace = 1; // Locked to Paco
+            } else {
+                // If moving from Paco to normal, default to face 2
+                if (currentFace === 1) {
+                    currentFace = 2;
+                }
+            }
+            
+            updateTokenPosition();
+            updateDashboard();
+        }
+        // Update Token rendering position on the track
+        function updateTokenPosition() {
+            // Remove existing token if any
+            const existingToken = document.getElementById('redDiceToken');
+            if (existingToken) existingToken.remove();
+            // Append token to current cell's track box
+            const targetTrack = document.getElementById(`track-${currentCellId}`);
+            if (targetTrack) {
+                const tokenDiv = document.createElement('div');
+                tokenDiv.className = 'dice-token';
+                tokenDiv.id = 'redDiceToken';
+                tokenDiv.innerHTML = generateDiceSVG(currentFace);
+                targetTrack.appendChild(tokenDiv);
+            }
+        }
+        // Set face manually from control panel (only for normal cells)
+        function setDiceFace(face) {
+            const currentCell = cellsData.find(c => c.id === currentCellId);
+            if (currentCell.type === 'paco') return; // Cannot change face on paco cell
+            
+            currentFace = face;
+            updateTokenPosition();
+            updateDashboard();
+        }
+        // Update center dashboard and control button states
+        function updateDashboard() {
+            const currentCell = cellsData.find(c => c.id === currentCellId);
+            
+            // Update counts and big dice presenter
+            document.getElementById('centerBidCount').innerText = currentCell.num;
+            document.getElementById('centerDiceHolder').innerHTML = generateDiceSVG(currentFace, true);
+            // Toggle control buttons active states
+            const buttons = [2, 3, 4, 5, 6];
+            const isPacoCell = currentCell.type === 'paco';
+            
+            const controlTitle = document.getElementById('faceControlTitle');
+            if (isPacoCell) {
+                controlTitle.innerText = "주사위 눈금: 1 (파코 고정 상태)";
+                controlTitle.style.color = "var(--paco-border)";
+            } else {
+                controlTitle.innerText = "주사위 눈금 변경 (일반 칸 전용)";
+                controlTitle.style.color = "#718093";
+            }
+            buttons.forEach(b => {
+                const btn = document.getElementById(`btnFace${b}`);
+                btn.disabled = isPacoCell;
+                if (!isPacoCell && currentFace === b) {
+                    btn.classList.add('active');
+                } else {
+                    btn.classList.remove('active');
+                }
+            });
+        }
+        // Log the current bid into the history area
+        function logCurrentBid() {
+            const currentCell = cellsData.find(c => c.id === currentCellId);
+            const faceText = currentFace === 1 ? "1 (파코) 💀" : `${currentFace}`;
+            
+            const timestamp = new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', second:'2-digit'});
+            
+            const bidInfo = {
+                count: currentCell.num,
+                face: faceText,
+                isPaco: currentCell.type === 'paco',
+                time: timestamp
+            };
+            
+            bidHistory.push(bidInfo);
+            renderHistory();
+        }
+        function renderHistory() {
+            const container = document.getElementById('historyLogContainer');
+            if (bidHistory.length === 0) {
+                container.innerHTML = '<div style="color: #a4b0be; font-size: 0.9rem; font-style: italic; text-align: center; margin-top: 20px;">기록이 없습니다.</div>';
+                return;
+            }
+            container.innerHTML = '';
+            // Display latest first
+            [...bidHistory].reverse().forEach((bid, idx) => {
+                const item = document.createElement('div');
+                item.className = 'history-item';
+                if (bid.isPaco) item.style.color = 'var(--paco-orange)';
+                
+                item.innerHTML = `
+                    <span>📢 <b>${bid.count}개</b> X 눈금 [<b>${bid.face}</b>]</span>
+                    <span style="font-size: 0.8rem; color: #a4b0be;">${bid.time}</span>
+                `;
+                container.appendChild(item);
+            });
+        }
+        // Action Trigger for Dudo
+        function triggerDudo() {
+            const currentCell = cellsData.find(c => c.id === currentCellId);
+            const faceText = currentFace === 1 ? "1 (파코) 💀" : `${currentFace}`;
+            
+            const overlay = document.getElementById('dudoOverlay');
+            const content = document.getElementById('dudoOverlayContent');
+            
+            content.innerHTML = `현재 선언 조건:<br><b style="color: #fbc531; font-size: 3.5rem;">${currentCell.num}개 이상</b>의 눈금 [ <b style="color: #edf2f7; font-size: 3.5rem;">${faceText}</b> ]<br><br>마지막 선언이 과장되었다고 의심했습니다!<br>모두 컵을 열고 실제 주사위 수를 확인하세요!`;
+            
+            overlay.style.display = 'flex';
+        }
+        function closeOverlay() {
+            document.getElementById('dudoOverlay').style.display = 'none';
+        }
+        // Reset round back to initial setup
+        function resetRound() {
+            if(confirm('라운드를 초기화하고 주사위 말을 Start 칸으로 되돌리시겠습니까?\n선언 기록도 함께 삭제됩니다.')) {
+                currentCellId = 1;
+                currentFace = 2;
+                bidHistory = [];
+                updateTokenPosition();
+                updateDashboard();
+                renderHistory();
+            }
+        }
+        // Run setup on load
+        window.onload = function() {
+            renderBoard();
+            updateDashboard();
+        };
+    </script>
+</body>
+</html>
